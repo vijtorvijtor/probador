@@ -41,8 +41,13 @@
                 await new Promise(r => setTimeout(r, 500));
             }
             if (flash) { flash.classList.add('flash-animate'); setTimeout(() => flash.classList.remove('flash-animate'), 600); }
-            overlay.classList.add('hidden');
-            if (isVideo) await recordVideo(); else await takePhoto();
+            if (isVideo) {
+                await recordVideo();
+                if (overlay) overlay.classList.add('hidden');
+            } else {
+                if (overlay) overlay.classList.add('hidden');
+                await takePhoto();
+            }
             log('Proceso: Completado satisfactoriamente');
         } catch (err) {
             log('Proceso: Error - ' + err.message);
@@ -52,14 +57,19 @@
 
     async function recordVideo() {
         if (!video || !video.srcObject) return;
-        let chunks = [], mediaRecorder = new MediaRecorder(video.srcObject);
+        const mimeTypes = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
+        const supportedMime = mimeTypes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+        let chunks = [];
+        let mediaRecorder = supportedMime ? new MediaRecorder(video.srcObject, { mimeType: supportedMime }) : new MediaRecorder(video.srcObject);
         mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
         mediaRecorder.onstop = async () => {
-            const blob = new Blob(chunks, { type: 'video/webm' });
+            const actualMime = mediaRecorder.mimeType || supportedMime || 'video/webm';
+            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+            const blob = new Blob(chunks, { type: actualMime });
             const blobUrl = URL.createObjectURL(blob);
             captureSeq++;
             const ts = Math.floor(Date.now() / 1000);
-            const filename = `video_${captureSeq}_${ts}.webm`;
+            const filename = `video_${captureSeq}_${ts}.${ext}`;
             const itemId = Date.now() + captureSeq;
 
             if (window.KioscoGaleria) {
@@ -88,8 +98,14 @@
                 }
             }
         };
-        mediaRecorder.start();
-        setTimeout(() => { if (mediaRecorder.state !== 'inactive') mediaRecorder.stop(); }, 3000);
+        mediaRecorder.start(200);
+        if (overlay) overlay.classList.remove('hidden');
+        if (counter) counter.textContent = 'REC ';
+        for (let sec = 3; sec >= 1; sec--) {
+            if (counter) counter.textContent += sec + ' ';
+            await new Promise(r => setTimeout(r, 1000));
+        }
+        if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
     }
 
     async function takePhoto() {

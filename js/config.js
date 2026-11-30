@@ -14,18 +14,18 @@ const KIOSCO_MEDIA_CONFIG = {
     Asp_Y: 4,
 
     // 2. Grosor del marco dorado interior como porcentaje (%) del ancho de cada foto (W_foto)
-    marco_pct: 5,
+    marco_pct: 3,
 
     // 3. Curvatura áurea concéntrica de esquinas: R_ext = min(W_foto, H_foto) * (1 / phi^phi_exp)
     phi: 1.61803398875,
-    phi_exp: 4,
+    phi_exp: 5,
 
     // 4. Separación entre elementos (% de W_pantalla) y ancho reservado a flechas del carrete (% de W_pantalla)
     gap_pct: 2,
     flecha_margen_pct: 5,
 
     // 5. Captura dual en cliente (Master HD + Proxy ligero) y comportamiento de espejo
-    mirror_preview: true,   // true = vista en vivo tipo espejo
+    mirror_preview: false,  // false = no invertir por software (la cámara ya entrega espejo nativo)
     mirror_capture: false,  // false = archivo guardado en orientación natural (sin invertir)
     proxy_max_width: 480,   // Ancho máximo en px del proxy para carrete y rejilla 2x2
     proxy_quality: 0.78,    // Calidad JPEG (0..1) del proxy ligero
@@ -37,14 +37,14 @@ const KIOSCO_MEDIA_CONFIG = {
         maxScale: 4.0,        // Zoom máximo permitido (4x)
         doubleTapScale: 2.2,  // Escala al hacer doble toque sobre la foto maximizada
         wheelStep: 0.25,      // Incremento de zoom con rueda de ratón
-        panThresholdPx: 8     // Umbral en px para distinguir un toque simple de un arrastre (pan)
+        panThresholdPx: 18     // Umbral en px para distinguir un toque simple de un arrastre (pan)
     },
 
     // 7. Tríadas geométricas por rol: { ancho (% de W_pantalla), top (% de H_pantalla), alineacion }
     ROLES: {
         camara:     { ancho: 75, top: 15, alineacion: 'centrada' },
-        carrete:    { ancho: 30, top: 80, alineacion: 'izquierda' },
-        rejilla:    { ancho: 21, top: 20, alineacion: 'centrada' },
+        carrete:    { ancho: 18, top: 80, alineacion: 'izquierda' },
+        rejilla:    { ancho: 48, top: 20, alineacion: 'centrada' },
         maximizada: { ancho: 98, top: 30, alineacion: 'centrada' }
     }
 };

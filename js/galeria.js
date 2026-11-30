@@ -34,14 +34,33 @@
         els.qrUrlLabel = document.getElementById('qr-url-label');
     }
 
-    function createMediaHTML(src, type, isLiveOrMaximized) {
+
+    function createMediaHTML(src, type, isMaximized) {
         if (type === 'video') {
-            if (isLiveOrMaximized) {
-                return `<video src="${src}" class="media-content" autoplay loop muted playsinline></video>`;
-            }
-            return `<video src="${src}#t=0.05" class="media-content" preload="metadata" muted playsinline></video>`;
+
+
+
+
+            const badge = !isMaximized ? `<div class="video-badge" title="Video">▶</div>` : '';
+            return `<video src="${src}" class="media-content" autoplay loop muted playsinline></video>${badge}`;
         }
         return `<img src="${src}" class="media-content" draggable="false" alt="Captura Óptica ECO">`;
+    }
+
+    function forcePlayVideos(containerEl) {
+        if (!containerEl) return;
+        containerEl.querySelectorAll('video').forEach(v => {
+            v.muted = true;
+            v.defaultMuted = true;
+            v.loop = true;
+            v.playsInline = true;
+            const tryPlay = () => {
+                const p = v.play();
+                if (p && typeof p.catch === 'function') p.catch(() => {});
+            };
+            v.addEventListener('loadeddata', tryPlay, { once: true });
+            tryPlay();
+        });
     }
 
     function autoAssignLastFourFavorites() {
@@ -76,8 +95,10 @@
     function updateMediaPaths(id, serverData) {
         const item = state.items.find(i => i.id === id);
         if (!item || !serverData) return;
-        if (serverData.ruta_baja) item.ruta_baja = serverData.ruta_baja;
-        if (serverData.ruta_alta) item.ruta_alta = serverData.ruta_alta;
+        if (item.type !== 'video') {
+            if (serverData.ruta_baja) item.ruta_baja = serverData.ruta_baja;
+            if (serverData.ruta_alta) item.ruta_alta = serverData.ruta_alta;
+        }
         if (serverData.file_hd || serverData.file) item.file_hd = serverData.file_hd || serverData.file;
         if (serverData.file_proxy) item.file_proxy = serverData.file_proxy;
     }
@@ -120,6 +141,8 @@
 
             els.thumbnailsContainer.appendChild(card);
         });
+
+        forcePlayVideos(els.thumbnailsContainer);
 
         if (scrollToEnd) {
             els.thumbnailsContainer.scrollLeft = els.thumbnailsContainer.scrollWidth;
@@ -169,6 +192,7 @@
                         foto_proxy: removed.file_proxy || ''
                     })
                 });
+                
             } catch (err) {}
         }
     }
@@ -237,6 +261,7 @@
 
             els.grid2x2.appendChild(slotEl);
         }
+        forcePlayVideos(els.grid2x2);
     }
 
     function openMaximizedView(mediaItem, slotEl, slotIdx) {
@@ -261,6 +286,8 @@
 
         els.maximizedStage.innerHTML = createMediaHTML(mediaItem.ruta_alta, mediaItem.type, true);
         els.maximizedView.classList.remove('hidden');
+        forcePlayVideos(els.maximizedStage);
+        forcePlayVideos(els.maximizedStage);
 
         if (window.GestorMedios) {
             window.GestorMedios.bindMaximizedGestures(els.maximizedViewport, els.maximizedStage);

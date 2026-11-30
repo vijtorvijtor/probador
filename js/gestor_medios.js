@@ -350,11 +350,169 @@ const GestorMedios = {
         }, { passive: false });
     },
 
+    initTouchToleranceAssistant() {
+        if (this._touchAssistantBound) return;
+        this._touchAssistantBound = true;
+
+        const SLOP_PX = 42;          // Tolerancia de movimiento del dedo durante el toque (px)
+        const MAGNET_RADIUS_PX = 38; // Radio magnético alrededor de botones/taches (px)
+        const MAX_TAP_MS = 950;      // Duración máxima de un toque suave/tembloroso (ms)
+        const DEDUPE_MS = 320;       // Ventana anti-doble-disparo entre click nativo y magnético
+
+        let activeTouch = null;
+
+        const isVisible = (el) => {
+            if (!el || !el.isConnected) return false;
+            if (el.closest('.hidden')) return false;
+            const comp = document.getElementById('comparison-view');
+            if (el.closest('#comparison-view') && comp && !comp.classList.contains('active')) return false;
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none' || parseFloat(style.opacity) === 0) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+        };
+
+        const distToRect = (x, y, rect) => {
+            const dx = Math.max(rect.left - x, 0, x - rect.right);
+            const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+            return Math.hypot(dx, dy);
+        };
+
+        const getActiveCandidates = () => {
+            const qrModal = document.getElementById('qr-modal');
+            if (qrModal && !qrModal.classList.contains('hidden')) {
+                return Array.from(qrModal.querySelectorAll('#btn-close-qr, .btn-oro'));
+            }
+            const maxView = document.getElementById('maximized-view');
+            if (maxView && !maxView.classList.contains('hidden')) {
+                return Array.from(maxView.querySelectorAll('#btn-close-maximized, .btn-close-maximized'));
+            }
+            const compView = document.getElementById('comparison-view');
+            if (compView && compView.classList.contains('active')) {
+                return Array.from(compView.querySelectorAll('#btn-close-comparison, .close-grid, #btn-compare-whatsapp, #btn-compare-close, .btn-oro, .rejilla-item'));
+            }
+            return Array.from(document.querySelectorAll('.thumb-actions button, .nav-btn, .controls-bar .btn-oro'));
+        };
+
+        const findInteractiveTarget = (x, y) => {
+            const ss = document.getElementById('screensaver');
+            if (ss && !ss.classList.contains('hidden')) return null;
+
+            const candidates = getActiveCandidates().filter(isVisible);
+            if (candidates.length === 0) return null;
+
+            // 1. Verificar impacto directo (incluyendo halos CSS ::before)
+            const directEl = document.elementFromPoint(x, y);
+            if (directEl) {
+                for (const cand of candidates) {
+                    if (cand === directEl || cand.contains(directEl)) {
+                        return cand;
+                    }
+                }
+            }
+
+            // 2. Búsqueda magnética por proximidad al borde del botón
+            let bestEl = null;
+            let bestDist = Infinity;
+            for (const cand of candidates) {
+                const rect = cand.getBoundingClientRect();
+                const d = distToRect(x, y, rect);
+                const maxR = cand.classList.contains('rejilla-item') ? 18 : MAGNET_RADIUS_PX;
+                if (d <= maxR && d < bestDist) {
+                    bestDist = d;
+                    bestEl = cand;
+                }
+            }
+            return bestEl;
+        };
+
+        // Registrar cualquier click nativo para nunca duplicarlo
+        document.addEventListener('click', (e) => {
+            const now = performance.now();
+            const btn = e.target && e.target.closest ? e.target.closest('button, .close-grid, .rejilla-item') : null;
+            if (btn) {
+                if (e.isTrusted && btn._lastSyntheticClickAt && (now - btn._lastSyntheticClickAt < DEDUPE_MS)) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                    return;
+                }
+                btn._lastNativeClickAt = now;
+            }
+        }, true);
+
+        document.addEventListener('pointerdown', (e) => {
+            const ss = document.getElementById('screensaver');
+            if (ss && !ss.classList.contains('hidden')) return;
+
+            const target = findInteractiveTarget(e.clientX, e.clientY);
+            if (!target) {
+                activeTouch = null;
+                return;
+            }
+
+            activeTouch = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                lastX: e.clientX,
+                lastY: e.clientY,
+                startTime: performance.now(),
+                target
+            };
+            target.classList.add('touch-active-feedback');
+        }, { capture: true, passive: true });
+
+        document.addEventListener('pointermove', (e) => {
+            if (!activeTouch || e.pointerId !== activeTouch.pointerId) return;
+            activeTouch.lastX = e.clientX;
+            activeTouch.lastY = e.clientY;
+            const dist = Math.hypot(e.clientX - activeTouch.startX, e.clientY - activeTouch.startY);
+            if (dist > SLOP_PX * 1.4) {
+                activeTouch.target.classList.remove('touch-active-feedback');
+                activeTouch = null;
+            }
+        }, { capture: true, passive: true });
+
+        const finishTouch = (e) => {
+            if (!activeTouch || e.pointerId !== activeTouch.pointerId) return;
+            const touch = activeTouch;
+            activeTouch = null;
+            touch.target.classList.remove('touch-active-feedback');
+
+            if (e.type === 'pointercancel') return;
+
+            const endX = Number.isFinite(e.clientX) ? e.clientX : touch.lastX;
+            const endY = Number.isFinite(e.clientY) ? e.clientY : touch.lastY;
+            const moveDist = Math.hypot(endX - touch.startX, endY - touch.startY);
+            const elapsed = performance.now() - touch.startTime;
+
+            if (moveDist > SLOP_PX || elapsed > MAX_TAP_MS) return;
+
+            // Esperar brevemente por si el click nativo del navegador se dispara solo
+            setTimeout(() => {
+                const now = performance.now();
+                if (touch.target._lastNativeClickAt && (now - touch.target._lastNativeClickAt < DEDUPE_MS)) {
+                    return;
+                }
+                if (!isVisible(touch.target)) return;
+                touch.target._lastSyntheticClickAt = now;
+                touch.target.click();
+            }, 32);
+        };
+
+        document.addEventListener('pointerup', finishTouch, { capture: true, passive: true });
+        document.addEventListener('pointercancel', finishTouch, { capture: true, passive: true });
+    },
+
     inicializar() {
         this.recalcularGeometria();
+        this.initTouchToleranceAssistant();
         window.addEventListener('resize', () => this.recalcularGeometria());
         window.addEventListener('orientationchange', () => this.recalcularGeometria());
-        document.addEventListener('DOMContentLoaded', () => this.recalcularGeometria());
+        document.addEventListener('DOMContentLoaded', () => {
+            this.recalcularGeometria();
+            this.initTouchToleranceAssistant();
+        });
     }
 };
 window.GestorMedios = GestorMedios;

@@ -191,6 +191,8 @@ html, body {
 }
 
 .btn-oro {
+    position: relative;
+    touch-action: manipulation;
     background-image: url('../img/hojaOro.jpg');
     background-size: cover;
     border: 3px solid #b8860b;
@@ -211,7 +213,14 @@ html, body {
     transition: transform 0.1s ease;
     padding: 0 12px;
 }
-.btn-oro:active {
+.btn-oro::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 34px;
+}
+.btn-oro:active,
+.btn-oro.touch-active-feedback {
     transform: translateY(3px);
     box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.4), 0 2px 0 #7d5a0a;
 }
@@ -243,6 +252,8 @@ html, body {
 }
 
 .nav-btn {
+    position: relative;
+    touch-action: manipulation;
     width: var(--flecha-margen-px);
     min-width: 44px;
     height: var(--carrete-h);
@@ -257,7 +268,13 @@ html, body {
     justify-content: center;
     flex-shrink: 0;
 }
-.nav-btn:active {
+.nav-btn::before {
+    content: '';
+    position: absolute;
+    inset: -16px;
+}
+.nav-btn:active,
+.nav-btn.touch-active-feedback {
     background: rgba(184, 134, 11, 0.35);
 }
 
@@ -291,6 +308,25 @@ html, body {
     border-radius: var(--carrete-radio-int);
 }
 
+.video-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 215, 0, 0.45);
+    color: rgba(255, 248, 220, 0.88);
+    font-size: 0.72rem;
+    border-radius: 50%;
+    z-index: 12;
+    pointer-events: none;
+    backdrop-filter: blur(2px);
+}
+
 .thumb-actions {
     position: absolute;
     bottom: 0;
@@ -304,6 +340,8 @@ html, body {
     z-index: 10;
 }
 .thumb-actions button {
+    position: relative;
+    touch-action: manipulation;
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 215, 0, 0.5);
     border-radius: 50%;
@@ -316,6 +354,17 @@ html, body {
     align-items: center;
     justify-content: center;
     padding: 0;
+}
+.thumb-actions button::before {
+    content: '';
+    position: absolute;
+    inset: -18px;
+    border-radius: 50%;
+}
+.thumb-actions button:active,
+.thumb-actions button.touch-active-feedback {
+    transform: scale(0.9);
+    background: rgba(184, 134, 11, 0.55);
 }
 .thumb-actions .btn-fav.fav-active {
     color: #FFD700;
@@ -373,10 +422,14 @@ html, body {
 
 .close-grid {
     position: absolute;
-    top: 1.8vh;
-    right: 2.5vw;
-    min-width: 54px;
-    min-height: 54px;
+    top: 1.5vh;
+    right: 2vw;
+    width: clamp(60px, 6.2vw, 82px);
+    height: clamp(60px, 6.2vw, 82px);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    border: 2px solid rgba(252, 246, 186, 0.65);
+    touch-action: manipulation;
     font-size: clamp(2rem, 3.5vw, 3.4rem);
     color: #fcf6ba;
     cursor: pointer;
@@ -384,6 +437,30 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+.close-grid::before {
+    content: '';
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+}
+.close-grid:active,
+.close-grid.touch-active-feedback {
+    transform: scale(0.92);
+    background: rgba(184, 134, 11, 0.55);
+}
+
+.close-grid::before {
+    content: '';
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+}
+.close-grid:active,
+.close-grid.touch-active-feedback {
+    transform: scale(0.92);
+    background: rgba(184, 134, 11, 0.55);
 }
 
 #comparison-grid-2x2 {
@@ -436,6 +513,7 @@ html, body {
     padding: var(--maximizada-marco);
     border-radius: var(--maximizada-radio-ext);
     z-index: 9200;
+    overflow: visible;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.92), var(--oro-sombra-int);
 }
 
@@ -492,8 +570,15 @@ html, body {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.8);
     touch-action: manipulation;
 }
-.btn-close-maximized:active {
-    transform: scale(0.94);
+.btn-close-maximized::before {
+    content: '';
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+}
+.btn-close-maximized:active,
+.btn-close-maximized.touch-active-feedback {
+    transform: scale(0.92);
 }
 
 #comparison-view .comparison-footer {
