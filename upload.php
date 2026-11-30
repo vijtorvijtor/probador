@@ -53,9 +53,8 @@ function ensureUniversalVideoFormat($dir, $filename) {
 
     $cmd = escapeshellcmd($ffmpegBin)
         . ' -y -i ' . escapeshellarg($srcPath)
-        . ' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2"'
         . ' -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -movflags +faststart -an '
-        . escapeshellarg($dstPath) . ' 2>/dev/null';
+        . escapeshellarg($dstPath) . ' 2>&1';
 
     @exec($cmd, $out, $ret);
     if ($ret === 0 && file_exists($dstPath) && filesize($dstPath) > 0) {
