@@ -1,6 +1,5 @@
 #!/bin/bash
 
-./sube.sh .htaccess
 ./sube.sh index.php
 ./sube.sh upload.php
 ./sube.sh eliminar_foto.php
