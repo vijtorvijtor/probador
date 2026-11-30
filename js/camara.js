@@ -56,56 +56,51 @@
     }
 
     async function recordVideo() {
-        if (!video || !video.srcObject) return;
-        const mimeTypes = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
-        const supportedMime = mimeTypes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-        let chunks = [];
-        let mediaRecorder = supportedMime ? new MediaRecorder(video.srcObject, { mimeType: supportedMime }) : new MediaRecorder(video.srcObject);
-        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-        mediaRecorder.onstop = async () => {
-            const actualMime = mediaRecorder.mimeType || supportedMime || 'video/webm';
-            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
-            const blob = new Blob(chunks, { type: actualMime });
-            const blobUrl = URL.createObjectURL(blob);
-            captureSeq++;
-            const ts = Math.floor(Date.now() / 1000);
-            const filename = `video_${captureSeq}_${ts}.${ext}`;
-            const itemId = Date.now() + captureSeq;
-
-            if (window.KioscoGaleria) {
-                window.KioscoGaleria.addMediaItem({
-                    id: itemId,
-                    type: 'video',
-                    ruta_baja: blobUrl,
-                    ruta_alta: blobUrl,
-                    blobUrlBaja: blobUrl,
-                    file_hd: filename
-                });
-            }
-
-            if (window.KIOSCO_SESSION_TOKEN) {
-                try {
-                    const fd = new FormData();
-                    fd.append('token', window.KIOSCO_SESSION_TOKEN);
-                    fd.append('file', blob, filename);
-                    const res = await fetch('upload.php', { method: 'POST', body: fd });
-                    const data = await res.json();
-                    if (data.status === 'success' && window.KioscoGaleria) {
-                        window.KioscoGaleria.updateMediaPaths(itemId, data);
-                    }
-                } catch (e) {
-                    log('Error subida video: ' + e.message);
-                }
-            }
-        };
-        mediaRecorder.start(200);
+        if (!video || !video.srcObject || !window.GestorMedios) return;
         if (overlay) overlay.classList.remove('hidden');
         if (counter) counter.textContent = 'REC ';
-        for (let sec = 3; sec >= 1; sec--) {
+
+        const { hdBlob, proxyBlob, ext } = await window.GestorMedios.recordCroppedDualVideo(video, 3, (sec) => {
             if (counter) counter.textContent += sec + ' ';
-            await new Promise(r => setTimeout(r, 1000));
+        });
+
+        captureSeq++;
+        const ts = Math.floor(Date.now() / 1000);
+        const hdFilename = `video_${captureSeq}_${ts}.${ext}`;
+        const proxyFilename = `video_${captureSeq}_${ts}_proxy.${ext}`;
+        const itemId = Date.now() + captureSeq;
+
+        const blobUrlBaja = URL.createObjectURL(proxyBlob);
+        const blobUrlAlta = URL.createObjectURL(hdBlob);
+
+        if (window.KioscoGaleria) {
+            window.KioscoGaleria.addMediaItem({
+                id: itemId,
+                type: 'video',
+                ruta_baja: blobUrlBaja,
+                ruta_alta: blobUrlAlta,
+                blobUrlBaja,
+                blobUrlAlta,
+                file_hd: hdFilename,
+                file_proxy: proxyFilename
+            });
         }
-        if (mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+
+        if (window.KIOSCO_SESSION_TOKEN) {
+            try {
+                const fd = new FormData();
+                fd.append('token', window.KIOSCO_SESSION_TOKEN);
+                fd.append('file_hd', hdBlob, hdFilename);
+                fd.append('file_proxy', proxyBlob, proxyFilename);
+                const res = await fetch('upload.php', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (data.status === 'success' && window.KioscoGaleria) {
+                    window.KioscoGaleria.updateMediaPaths(itemId, data);
+                }
+            } catch (e) {
+                log('Error subida video: ' + e.message);
+            }
+        }
     }
 
     async function takePhoto() {

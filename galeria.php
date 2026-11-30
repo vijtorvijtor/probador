@@ -1,16 +1,38 @@
 <?php
-$token =$_GET['token'] ?? '';
-$dir = __DIR__ . '/galerias/' .$token;
+$token = $_GET['token'] ?? '';
+$dir = __DIR__ . '/galerias/' . $token;
 $fotos = [];
+
+// Leer Asp_X y Asp_Y directamente desde js/config.js para mantener la misma proporción en móvil
+$aspX = 4;
+$aspY = 5;
+$configPath = __DIR__ . '/js/config.js';
+if (file_exists($configPath)) {
+    $cfgContent = file_get_contents($configPath);
+    if (preg_match('/Asp_X\s*:\s*(\d+(?:\.\d+)?)/', $cfgContent, $mX)) $aspX = $mX[1];
+    if (preg_match('/Asp_Y\s*:\s*(\d+(?:\.\d+)?)/', $cfgContent, $mY)) $aspY = $mY[1];
+}
 
 if (!empty($token) && file_exists($dir . '/fotos.json')) {
     $json = file_get_contents($dir . '/fotos.json');
     $fileList = json_decode($json, true);
     if (is_array($fileList)) {
-        foreach ($fileList as$file) {
-            if (file_exists($dir . '/' . $file)) {$fotos[] = [
+        foreach ($fileList as $file) {
+            // Excluir explícitamente archivos proxy por seguridad; la galería móvil siempre usa HD
+            if (strpos($file, '_proxy.') !== false) continue;
+            if (file_exists($dir . '/' . $file)) {
+                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                $isVideo = in_array($ext, ['mp4', 'webm', 'mov', 'm4v']);
+                $mime = 'video/mp4';
+                if ($ext === 'webm') $mime = 'video/webm';
+                elseif ($ext === 'mov') $mime = 'video/quicktime';
+
+                $fotos[] = [
                     'file' => $file,
-                    'url' => 'galerias/' . $token . '/' .$file
+                    'url'  => 'galerias/' . $token . '/' . $file,
+                    'type' => $isVideo ? 'video' : 'img',
+                    'ext'  => $ext,
+                    'mime' => $mime
                 ];
             }
         }
@@ -40,7 +62,7 @@ $fullGalleryUrl =$protocol . $_SERVER['HTTP_HOST'] .$_SERVER['REQUEST_URI'];
         
         .photo-card { background: #121320; border: 2px solid #1F2235; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; position: relative; transition: all 0.2s ease; }
         .photo-card.favorite { border-color: #FFD700; box-shadow: 0 0 15px rgba(255, 215, 0, 0.3); }
-        .photo-card img, .photo-card video { width: 100%; aspect-ratio: 5/4; object-fit: cover; display: block; }
+        .photo-card img, .photo-card video { width: 100%; aspect-ratio: <?php echo $aspX . '/' . $aspY; ?>; object-fit: cover; display: block; background: #000; }
         
         .card-actions { display: flex; justify-content: space-between; align-items: center; background: #1A1C2E; padding: 12px 15px; border-top: 1px solid #2A2D45; }
         
@@ -75,7 +97,9 @@ $fullGalleryUrl =$protocol . $_SERVER['HTTP_HOST'] .$_SERVER['REQUEST_URI'];
             <!-- Todas las capturas inician marcadas como favoritas por defecto -->
             <div class="photo-card favorite" id="card-<?php echo $index; ?>" data-full-url="<?php echo htmlspecialchars($baseUrl . $foto['url']); ?>">
                 <?php if ($foto['type'] === 'video'): ?>
-                    <video src="<?php echo htmlspecialchars($foto['url']); ?>" controls loop muted playsinline></video>
+                    <video src="<?php echo htmlspecialchars($foto['url']); ?>" autoplay loop muted playsinline controls preload="auto">
+                        <source src="<?php echo htmlspecialchars($foto['url']); ?>" type="<?php echo htmlspecialchars($foto['mime']); ?>">
+                    </video>
                 <?php else: ?>
                     <img src="<?php echo htmlspecialchars($foto['url']); ?>" alt="Armazón Óptica ECO">
                 <?php endif; ?>
@@ -85,7 +109,8 @@ $fullGalleryUrl =$protocol . $_SERVER['HTTP_HOST'] .$_SERVER['REQUEST_URI'];
                         <span class="star-icon">★</span> Favorito
                     </button>
                     
-                    <a href="<?php echo htmlspecialchars($foto['url']); ?>" download="armazon_optica_eco.jpg" class="btn-action btn-download">
+                    <?php $dlName = ($foto['type'] === 'video') ? ('video_optica_eco.' . $foto['ext']) : 'armazon_optica_eco.jpg'; ?>
+                    <a href="<?php echo htmlspecialchars($foto['url']); ?>" download="<?php echo htmlspecialchars($dlName); ?>" class="btn-action btn-download">
                         ⬇ Descargar
                     </a>
 

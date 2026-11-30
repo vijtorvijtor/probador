@@ -29,7 +29,43 @@ $json_file = $target_dir . "fotos.json";
 $fotos = file_exists($json_file) ? json_decode(file_get_contents($json_file), true) : [];
 if (!is_array($fotos)) $fotos = [];
 
-// Caso 1: Subida dual FormData (HD + Proxy)
+/**
+ * Si el navegador entregó un video en .webm y el servidor cuenta con ffmpeg,
+ * lo empaqueta en MP4 (H.264 yuv420p faststart) para compatibilidad universal en iOS/Android/WhatsApp.
+ */
+function ensureUniversalVideoFormat($dir, $filename) {
+    $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    if ($ext !== 'webm') return $filename;
+
+    $ffmpegBin = '';
+    foreach (['/usr/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg'] as $candidate) {
+        if (@is_executable($candidate)) { $ffmpegBin = $candidate; break; }
+    }
+    if (empty($ffmpegBin)) {
+        $which = @ trim((string)@shell_exec('command -v ffmpeg 2>/dev/null'));
+        if (!empty($which)) $ffmpegBin = $which;
+    }
+    if (empty($ffmpegBin)) return $filename;
+
+    $srcPath = $dir . $filename;
+    $mp4Name = pathinfo($filename, PATHINFO_FILENAME) . '.mp4';
+    $dstPath = $dir . $mp4Name;
+
+    $cmd = escapeshellcmd($ffmpegBin)
+        . ' -y -i ' . escapeshellarg($srcPath)
+        . ' -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2"'
+        . ' -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -movflags +faststart -an '
+        . escapeshellarg($dstPath) . ' 2>/dev/null';
+
+    @exec($cmd, $out, $ret);
+    if ($ret === 0 && file_exists($dstPath) && filesize($dstPath) > 0) {
+        @unlink($srcPath);
+        return $mp4Name;
+    }
+    return $filename;
+}
+
+// Caso 1: Subida dual FormData (HD + Proxy, aplica tanto a Foto como a Video)
 if (isset($_FILES['file_hd']) && isset($_FILES['file_proxy'])) {
     $hd_name = basename($_FILES['file_hd']['name']);
     $proxy_name = basename($_FILES['file_proxy']['name']);
@@ -49,7 +85,10 @@ if (isset($_FILES['file_hd']) && isset($_FILES['file_proxy'])) {
     $ok_proxy = move_uploaded_file($_FILES['file_proxy']['tmp_name'], $target_proxy);
 
     if ($ok_hd && $ok_proxy) {
-        // Guardamos el archivo HD en fotos.json para que galeria.php / WhatsApp usen siempre Master HD
+        if ($ext_hd === 'webm') $hd_name = ensureUniversalVideoFormat($target_dir, $hd_name);
+        if ($ext_proxy === 'webm') $proxy_name = ensureUniversalVideoFormat($target_dir, $proxy_name);
+
+        // Guardamos únicamente el archivo HD en fotos.json para que galeria.php / QR / WhatsApp usen siempre Master HD
         if (!in_array($hd_name, $fotos)) {
             $fotos[] = $hd_name;
             file_put_contents($json_file, json_encode($fotos));

@@ -10,8 +10,8 @@
  */
 const KIOSCO_MEDIA_CONFIG = {
     // 1. Proporción de aspecto global (Asp_X : Asp_Y) aplicada a cámara, fotos y videos
-    Asp_X: 5,
-    Asp_Y: 4,
+    Asp_X: 4,
+    Asp_Y: 5,
 
     // 2. Grosor del marco dorado interior como porcentaje (%) del ancho de cada foto (W_foto)
     marco_pct: 3,
@@ -42,9 +42,9 @@ const KIOSCO_MEDIA_CONFIG = {
 
     // 7. Tríadas geométricas por rol: { ancho (% de W_pantalla), top (% de H_pantalla), alineacion }
     ROLES: {
-        camara:     { ancho: 75, top: 15, alineacion: 'centrada' },
-        carrete:    { ancho: 18, top: 80, alineacion: 'izquierda' },
-        rejilla:    { ancho: 48, top: 20, alineacion: 'centrada' },
+        camara:     { ancho: 75, top: 10, alineacion: 'centrada' },
+        carrete:    { ancho: 18, top: 85, alineacion: 'izquierda' },
+        rejilla:    { ancho: 48, top: 15, alineacion: 'centrada' },
         maximizada: { ancho: 98, top: 30, alineacion: 'centrada' }
     }
 };

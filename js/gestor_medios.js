@@ -195,6 +195,123 @@ const GestorMedios = {
     },
 
     /**
+     * Graba video recortado exactamente a la relación Asp_X : Asp_Y de config.js,
+     * generando simultáneamente dos archivos: Master HD (para vista maximizada y link QR)
+     * y Proxy ligero (para carrete y rejilla 2x2), priorizando el formato más universal (MP4/H.264).
+     */
+    async recordCroppedDualVideo(videoElement, durationSec = 3, onTick = null) {
+        const c = this.getConfig();
+        const vw = videoElement.videoWidth || 1280;
+        const vh = videoElement.videoHeight || 720;
+        const targetRatio = c.aspX / c.aspY;
+        const srcRatio = vw / vh;
+
+        let sW = vw, sH = vh, sX = 0, sY = 0;
+        if (srcRatio > targetRatio) {
+            sW = Math.round(vh * targetRatio);
+            sX = Math.round((vw - sW) / 2);
+        } else {
+            sH = Math.round(vw / targetRatio);
+            sY = Math.round((vh - sH) / 2);
+        }
+        // Dimensiones pares para compatibilidad estricta con codificadores H.264 / MP4
+        sW = Math.max(2, sW - (sW % 2));
+        sH = Math.max(2, sH - (sH % 2));
+
+        let proxyW = Math.min(sW, c.proxyMaxWidth);
+        let proxyH = Math.round(proxyW * (c.aspY / c.aspX));
+        proxyW = Math.max(2, proxyW - (proxyW % 2));
+        proxyH = Math.max(2, proxyH - (proxyH % 2));
+
+        const hdCanvas = document.createElement('canvas');
+        hdCanvas.width = sW;
+        hdCanvas.height = sH;
+        const hdCtx = hdCanvas.getContext('2d', { alpha: false });
+
+        const proxyCanvas = document.createElement('canvas');
+        proxyCanvas.width = proxyW;
+        proxyCanvas.height = proxyH;
+        const proxyCtx = proxyCanvas.getContext('2d', { alpha: false });
+
+        const renderFrame = () => {
+            hdCtx.save();
+            if (c.mirrorCapture) {
+                hdCtx.translate(sW, 0);
+                hdCtx.scale(-1, 1);
+            }
+            hdCtx.drawImage(videoElement, sX, sY, sW, sH, 0, 0, sW, sH);
+            hdCtx.restore();
+            proxyCtx.drawImage(hdCanvas, 0, 0, sW, sH, 0, 0, proxyW, proxyH);
+        };
+
+        renderFrame();
+
+        const fps = 30;
+        const hdStream = hdCanvas.captureStream(fps);
+        const proxyStream = proxyCanvas.captureStream(fps);
+
+        // Priorizar MP4 (H.264/AVC1) para compatibilidad directa en teléfonos (iOS/Android/WhatsApp)
+        const mimeCandidates = [
+            'video/mp4;codecs=avc1.42E01E',
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=h264',
+            'video/webm;codecs=vp8',
+            'video/webm;codecs=vp9',
+            'video/webm'
+        ];
+        const supportedMime = mimeCandidates.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+
+        const hdChunks = [];
+        const proxyChunks = [];
+        const hdOptions = supportedMime ? { mimeType: supportedMime, videoBitsPerSecond: 3500000 } : { videoBitsPerSecond: 3500000 };
+        const proxyOptions = supportedMime ? { mimeType: supportedMime, videoBitsPerSecond: 900000 } : { videoBitsPerSecond: 900000 };
+
+        const hdRecorder = new MediaRecorder(hdStream, hdOptions);
+        const proxyRecorder = new MediaRecorder(proxyStream, proxyOptions);
+
+        hdRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) hdChunks.push(e.data); };
+        proxyRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) proxyChunks.push(e.data); };
+
+        const hdStopPromise = new Promise(resolve => { hdRecorder.onstop = resolve; });
+        const proxyStopPromise = new Promise(resolve => { proxyRecorder.onstop = resolve; });
+
+        let active = true;
+        const loop = () => {
+            if (!active) return;
+            renderFrame();
+            requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+
+        hdRecorder.start(200);
+        proxyRecorder.start(200);
+
+        for (let sec = durationSec; sec >= 1; sec--) {
+            if (typeof onTick === 'function') onTick(sec);
+            await new Promise(r => setTimeout(r, 1000));
+        }
+
+        active = false;
+        if (hdRecorder.state !== 'inactive') hdRecorder.stop();
+        if (proxyRecorder.state !== 'inactive') proxyRecorder.stop();
+
+        await Promise.all([hdStopPromise, proxyStopPromise]);
+
+        hdStream.getTracks().forEach(t => t.stop());
+        proxyStream.getTracks().forEach(t => t.stop());
+        hdCanvas.width = 0; hdCanvas.height = 0;
+        proxyCanvas.width = 0; proxyCanvas.height = 0;
+
+        const actualMime = hdRecorder.mimeType || supportedMime || 'video/webm';
+        const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+        const hdBlob = new Blob(hdChunks, { type: actualMime });
+        const proxyBlob = new Blob(proxyChunks, { type: actualMime });
+
+        return { hdBlob, proxyBlob, ext, mimeType: actualMime };
+    },
+
+    /**
      * Límites estrictos de paneo (panX, panY) para cada nivel de escala s:
      * maxPanX = max(0, ((s - 1) * W_inner) / 2)
      * maxPanY = max(0, ((s - 1) * H_inner) / 2)
