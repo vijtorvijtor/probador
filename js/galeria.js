@@ -197,6 +197,16 @@
         }
     }
 
+    function generateFreshToken() {
+        const bytes = new Uint8Array(16);
+        if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
     async function clearAllMedia() {
         if (state.items.length === 0) return;
         closeMaximizedView();
@@ -206,7 +216,9 @@
         });
         state.items = [];
         renderCarrete(false);
+        if (els.grid2x2) els.grid2x2.innerHTML = '';
         if (els.comparisonView) els.comparisonView.classList.remove('active');
+        if (els.qrModal) els.qrModal.classList.add('hidden');
 
         if (window.KIOSCO_SESSION_TOKEN) {
             try {
@@ -217,6 +229,27 @@
                 });
             } catch (e) {}
         }
+    }
+
+    /**
+     * Reinicio completo al entrar en salvapantallas por inactividad (5 min):
+     * Cierra vistas activas (maximizada, rejilla 2x2, modal QR), vacía el carrete y la rejilla
+     * en el kiosco y rota el token de sesión para que el nuevo usuario comience desde cero.
+     */
+    function resetSessionForScreensaver() {
+        closeMaximizedView();
+        state.items.forEach(it => {
+            if (it.blobUrlBaja) URL.revokeObjectURL(it.blobUrlBaja);
+            if (it.blobUrlAlta) URL.revokeObjectURL(it.blobUrlAlta);
+        });
+        state.items = [];
+        renderCarrete(false);
+        if (els.grid2x2) els.grid2x2.innerHTML = '';
+        if (els.comparisonView) els.comparisonView.classList.remove('active');
+        if (els.qrModal) els.qrModal.classList.add('hidden');
+        if (els.qrImageWrapper) els.qrImageWrapper.innerHTML = '';
+        if (els.qrUrlLabel) els.qrUrlLabel.textContent = '';
+        window.KIOSCO_SESSION_TOKEN = generateFreshToken();
     }
 
     function getActiveFourForGrid() {
@@ -402,6 +435,7 @@
         closeComparisonView,
         toggleComparisonView,
         closeMaximizedView,
+        resetSessionForScreensaver,
         getState: () => state
     };
 })();
